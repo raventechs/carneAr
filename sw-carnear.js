@@ -1,6 +1,6 @@
 // sw-carnear.js — CarnéAR v2.1
 // El HTML NUNCA se cachea — siempre se baja fresco de GitHub
-const CACHE = 'carnear-v2.4';
+const CACHE = 'carnear-v2.5';
 const STATIC_ASSETS = [
   'https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js',
   'https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js',
