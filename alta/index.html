@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <!--
   ════════════════════════════════════════════════════════════
-  CARNEAR — ASISTENTE DE ALTA (configuración inicial) — v1.0
+  CARNEAR — ASISTENTE DE ALTA (configuración inicial) — v1.1 (conectado a Google)
   Fecha de esta versión: 14/12/2026
   Página aparte y autónoma: NO usa Firebase ni toca los datos de ninguna cuenta de CarneAR.
   El cliente responde unas preguntas de opción múltiple; las respuestas viajan a una planilla de Google de RavenTechs
@@ -71,12 +71,12 @@ h1{font-size:22px;line-height:1.25;margin-bottom:6px}
 <script>
 /* ═════ CONFIG: lo único que se toca ═════ */
 var CONFIG = {
-  ENDPOINT: '',        /* URL de la aplicación web de Google Apps Script (termina en /exec). Vacío = solo se arma el resumen por WhatsApp */
-  PLANILLA_URL: '',    /* Enlace de «Hacer una copia» de la planilla de productos de Google. Vacío = se la mandamos por WhatsApp */
+  ENDPOINT: 'https://script.google.com/macros/s/AKfycbyfQ9lubAKT3fJ-HwszHYFBmrqqnfi23vi0MpZPsi74o_ze5JWYefOYY5e9R2gWdfbJ/exec',        /* URL de la aplicación web de Google Apps Script (termina en /exec). Vacío = solo se arma el resumen por WhatsApp */
+  PLANILLA_URL: 'https://docs.google.com/spreadsheets/d/1qd6f6DvlveF3DbS9c10yyenJZ_FA-SXav__wsyA8xkg/copy',    /* Enlace de «Hacer una copia» de la planilla de productos de Google. Vacío = se la mandamos por WhatsApp */
   WHATSAPP: '5491136547592'  /* WhatsApp de RavenTechs, con 549 delante y sin espacios */
 };
 
-var VERSION = '1.0';
+var VERSION = '1.1';
 var pasos = [
   {id:'negocio', tipo:'texto', t:'¿Cómo se llama tu carnicería?', a:'Así va a aparecer arriba en tu sistema.', campos:[{k:'negocio',l:'Nombre del negocio',ph:'Ej.: Carnicería Don Pedro',req:true}]},
   {id:'contacto', tipo:'texto', t:'¿Con quién hablamos?', a:'Para escribirte y coordinar la llamada corta.', campos:[{k:'contacto',l:'Tu nombre',ph:'Ej.: Pedro',req:true},{k:'whatsapp',l:'Tu WhatsApp (con código de área, sin 0 ni 15)',ph:'Ej.: 11 5555 1234',req:true,tel:true}]},
