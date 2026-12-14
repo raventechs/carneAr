@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<!--
+  ════════════════════════════════════════════════════════════
+  CARNEAR — ASISTENTE DE ALTA (configuración inicial) — v1.0
+  Fecha de esta versión: 14/12/2026
+  Página aparte y autónoma: NO usa Firebase ni toca los datos de ninguna cuenta de CarneAR.
+  El cliente responde unas preguntas de opción múltiple; las respuestas viajan a una planilla de Google de RavenTechs
+  (Google Apps Script, ver ENDPOINT) y, como respaldo, se puede mandar el resumen por WhatsApp.
+  Las respuestas se traducen a los campos reales de clientes/{email} de CarneAR: modo (principiante/avanzado),
+  limiteSucursales, panelDueno y features (gastos, proveedores).
+  Para cambiar el destino de las respuestas, la planilla de productos o el WhatsApp: solo se tocan las 3 constantes de CONFIG.
+  ════════════════════════════════════════════════════════════
+-->
+<html lang="es-AR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#8B0000">
+<meta name="robots" content="noindex">
+<title>CarneAR · Armemos tu sistema</title>
+<style>
+:root{--bg:#140b0b;--panel:#201212;--panel2:#2b1818;--txt:#f6eeee;--mut:#c9aaaa;--line:#4a2a2a;--acc:#c1121f;--acc2:#8B0000;--ok:#22c55e}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{background:var(--bg);color:var(--txt);font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;min-height:100%}
+body{display:flex;justify-content:center;padding:0 0 env(safe-area-inset-bottom)}
+.wrap{width:100%;max-width:560px;padding:18px 18px 40px}
+header{display:flex;align-items:center;gap:10px;margin-bottom:14px}
+.logo{font-weight:900;font-size:22px;letter-spacing:.3px}.logo b{color:#ff5a5f}
+.sub{color:var(--mut);font-size:13px}
+.barra{height:6px;background:var(--panel2);border-radius:6px;overflow:hidden;margin:6px 0 18px}
+.barra i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--acc2),var(--acc));transition:width .25s}
+.paso{display:none}.paso.on{display:block}
+h1{font-size:22px;line-height:1.25;margin-bottom:6px}
+.ayuda{color:var(--mut);font-size:14px;line-height:1.4;margin-bottom:16px}
+.reco{background:var(--panel);border:1px solid var(--line);border-left:4px solid var(--acc);border-radius:10px;padding:10px 12px;font-size:14px;line-height:1.4;margin-bottom:14px}
+.opc{display:flex;flex-direction:column;gap:10px}
+.opc button,.campo input{font:inherit}
+.opc button{display:flex;align-items:center;gap:12px;text-align:left;background:var(--panel);color:var(--txt);border:2px solid var(--line);border-radius:14px;padding:14px;font-size:16px;cursor:pointer;min-height:56px}
+.opc button small{display:block;color:var(--mut);font-size:13px;margin-top:2px}
+.opc button .ic{font-size:22px;width:30px;text-align:center}
+.opc button[aria-pressed=true]{border-color:var(--acc);background:var(--panel2)}
+.opc button[aria-pressed=true]::after{content:"✓";margin-left:auto;color:var(--acc);font-weight:900;font-size:20px}
+.campo{margin-bottom:14px}
+.campo label{display:block;font-size:14px;color:var(--mut);margin-bottom:6px}
+.campo input{width:100%;background:var(--panel);color:var(--txt);border:2px solid var(--line);border-radius:12px;padding:14px;font-size:17px}
+.campo input:focus{outline:none;border-color:var(--acc)}
+.nav{display:flex;gap:10px;margin-top:20px}
+.nav button{flex:1;font:inherit;font-weight:800;font-size:17px;border-radius:14px;padding:15px;border:0;cursor:pointer;min-height:54px}
+.nav .atras{background:var(--panel2);color:var(--txt);flex:0 0 32%}
+.nav .sig{background:var(--acc);color:#fff}
+.nav .sig[disabled]{opacity:.4;cursor:default}
+.err{color:#ff8a8a;font-size:14px;min-height:18px;margin-top:8px}
+.listo{text-align:center}
+.listo .tilde{font-size:54px}
+.tarj{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px;margin:14px 0;text-align:left;font-size:15px;line-height:1.45}
+.tarj b{color:#fff}
+.btn{display:block;width:100%;text-align:center;text-decoration:none;font:inherit;font-weight:800;font-size:17px;border-radius:14px;padding:15px;margin-top:10px;border:0;cursor:pointer}
+.btn.p{background:var(--acc);color:#fff}.btn.v{background:#25d366;color:#04200f}.btn.g{background:var(--panel2);color:var(--txt)}
+.peq{color:var(--mut);font-size:12.5px;margin-top:16px;line-height:1.4;text-align:center}
+.hp{position:absolute;left:-9999px;opacity:0}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header><div class="logo">Carne<b>AR</b></div><div class="sub">Armemos tu sistema · menos de 3 minutos</div></header>
+  <div class="barra" aria-hidden="true"><i id="prog"></i></div>
+  <main id="app"></main>
+  <input class="hp" id="web" tabindex="-1" autocomplete="off" aria-hidden="true">
+  <p class="peq">RavenTechs · Tus respuestas solo se usan para dejarte el sistema armado a tu medida.</p>
+</div>
+<script>
+/* ═════ CONFIG: lo único que se toca ═════ */
+var CONFIG = {
+  ENDPOINT: '',        /* URL de la aplicación web de Google Apps Script (termina en /exec). Vacío = solo se arma el resumen por WhatsApp */
+  PLANILLA_URL: '',    /* Enlace de «Hacer una copia» de la planilla de productos de Google. Vacío = se la mandamos por WhatsApp */
+  WHATSAPP: '5491136547592'  /* WhatsApp de RavenTechs, con 549 delante y sin espacios */
+};
+
+var VERSION = '1.0';
+var pasos = [
+  {id:'negocio', tipo:'texto', t:'¿Cómo se llama tu carnicería?', a:'Así va a aparecer arriba en tu sistema.', campos:[{k:'negocio',l:'Nombre del negocio',ph:'Ej.: Carnicería Don Pedro',req:true}]},
+  {id:'contacto', tipo:'texto', t:'¿Con quién hablamos?', a:'Para escribirte y coordinar la llamada corta.', campos:[{k:'contacto',l:'Tu nombre',ph:'Ej.: Pedro',req:true},{k:'whatsapp',l:'Tu WhatsApp (con código de área, sin 0 ni 15)',ph:'Ej.: 11 5555 1234',req:true,tel:true}]},
+  {id:'sucursales', tipo:'uno', t:'¿Cuántos locales tenés?', a:'Si pensás abrir otro pronto, elegí la cantidad que vas a tener.', reco:'', op:[{v:'1',l:'1 local',ic:'🏪'},{v:'2',l:'2 locales',ic:'🏪🏪'},{v:'3',l:'3 locales',ic:'🏬'},{v:'4+',l:'4 o más',ic:'🏢'}]},
+  {id:'telefonos', tipo:'uno', t:'¿En cuántos teléfonos querés ver cómo viene el negocio?', a:'Por ejemplo el tuyo y el de tu socio o tu familia.', op:[{v:'1',l:'Solo en el mío',ic:'📱'},{v:'2',l:'En 2 teléfonos',ic:'📱📱'},{v:'3+',l:'En 3 o más',ic:'👥'}]},
+  {id:'cobros', tipo:'multi', t:'¿Cómo te pagan tus clientes?', a:'Tocá todas las que usás.', op:[{v:'efectivo',l:'Efectivo',ic:'💵'},{v:'debito',l:'Tarjeta de débito',ic:'💳'},{v:'credito',l:'Tarjeta de crédito',ic:'💳'},{v:'transferencia',l:'Transferencia',ic:'🏦'},{v:'qr',l:'QR / Mercado Pago',ic:'📲'}]},
+  {id:'venta', tipo:'uno', t:'¿Cómo vendés la mayoría de tus productos?', a:'Esto define cómo se carga cada venta.', op:[{v:'peso',l:'Por peso (kilos)',s:'Carne, cortes, milanesas al peso',ic:'⚖️'},{v:'unidad',l:'Por unidad',s:'Chorizos, hamburguesas, pollos enteros',ic:'🔢'},{v:'ambos',l:'Las dos cosas',ic:'⚖️🔢'}]},
+  {id:'modo', tipo:'uno', t:'¿Cómo arrancamos los primeros días?', a:'', reco:'💡 <b>Te recomendamos arrancar solo con las ventas</b>, sin cargar productos ni stock. Cobrás un importe, elegís el medio de pago y listo. Cuando ya lo tengas en la mano, sumamos el catálogo.', op:[{v:'principiante',l:'Solo ventas al principio (recomendado)',s:'Más simple: lo usás desde el primer día',ic:'🚀'},{v:'avanzado',l:'Con catálogo y stock desde el inicio',s:'Más completo: hay que cargar los productos antes',ic:'📋'}]},
+  {id:'extras', tipo:'multi', t:'¿Querés llevar también…?', a:'Podés elegir ninguna: se pueden sumar más adelante.', op:[{v:'gastos',l:'Gastos del negocio',s:'Luz, alquiler, sueldos, compras',ic:'💸'},{v:'proveedores',l:'Proveedores',s:'Agenda con teléfono y WhatsApp',ic:'🚚'}], ninguna:true},
+  {id:'balanza', tipo:'uno', t:'¿Tenés balanza con impresora o lectora de código de barras?', a:'Es para saber si te interesa conectarla más adelante. No cambia lo de hoy.', op:[{v:'si',l:'Sí, la tengo',ic:'🖨️'},{v:'no',l:'No tengo',ic:'🚫'},{v:'quiero',l:'Todavía no, pero me interesa',ic:'👀'}]},
+  {id:'llamada', tipo:'uno', t:'¿Cuándo te queda cómoda una llamada corta?', a:'Es para hacer juntos tu primera venta. Vos no tenés que configurar nada.', op:[{v:'manana',l:'Por la mañana',s:'Hasta el mediodía',ic:'🌅'},{v:'tarde',l:'Por la tarde',s:'De 14 a 19 h',ic:'☀️'},{v:'noche',l:'Por la noche',s:'Después de las 19 h',ic:'🌙'}]},
+  {id:'forma', tipo:'uno', t:'¿Cómo preferís que lo hagamos?', a:'', op:[{v:'llamada',l:'Llamada de WhatsApp',ic:'📞'},{v:'video',l:'Videollamada',ic:'🎥'},{v:'visita',l:'Que me visiten (si estoy cerca)',ic:'🚗'}]}
+];
+var R = {}, i = 0;
+try { var g = JSON.parse(localStorage.getItem('carnear_alta') || 'null'); if (g && g.v === VERSION) R = g.r || {}; } catch (e) {}
+function guardar() { try { localStorage.setItem('carnear_alta', JSON.stringify({v: VERSION, r: R})); } catch (e) {} }
+function $(id) { return document.getElementById(id); }
+function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+function hecho(p) {
+  if (p.tipo === 'texto') return p.campos.every(function (c) { return !c.req || (R[c.k] && String(R[c.k]).trim().length >= (c.tel ? 8 : 2)); });
+  if (p.tipo === 'uno') return !!R[p.id];
+  return (R[p.id] && R[p.id].length) || (p.ninguna && R[p.id] !== undefined) || false;
+}
+function pintar() {
+  var p = pasos[i], h = '';
+  $('prog').style.width = Math.round(i / pasos.length * 100) + '%';
+  h += '<section class="paso on"><h1>' + esc(p.t) + '</h1>' + (p.a ? '<p class="ayuda">' + esc(p.a) + '</p>' : '<div style="height:8px"></div>');
+  if (p.reco) h += '<div class="reco">' + p.reco + '</div>';
+  if (p.tipo === 'texto') {
+    p.campos.forEach(function (c) { h += '<div class="campo"><label for="c_' + c.k + '">' + esc(c.l) + '</label><input id="c_' + c.k + '" data-k="' + c.k + '" ' + (c.tel ? 'type="tel" inputmode="tel"' : 'type="text"') + ' placeholder="' + esc(c.ph) + '" value="' + esc(R[c.k] || '') + '" maxlength="80" autocomplete="off"></div>'; });
+  } else {
+    h += '<div class="opc" id="opc">';
+    p.op.forEach(function (o) {
+      var on = p.tipo === 'uno' ? R[p.id] === o.v : (R[p.id] || []).indexOf(o.v) >= 0;
+      h += '<button type="button" data-v="' + esc(o.v) + '" aria-pressed="' + on + '"><span class="ic">' + o.ic + '</span><span>' + esc(o.l) + (o.s ? '<small>' + esc(o.s) + '</small>' : '') + '</span></button>';
+    });
+    if (p.ninguna) { var nn = R[p.id] !== undefined && R[p.id].length === 0; h += '<button type="button" data-v="__ninguna" aria-pressed="' + nn + '"><span class="ic">➖</span><span>Por ahora ninguna</span></button>'; }
+    h += '</div>';
+  }
+  h += '<div class="err" id="err"></div><div class="nav">' + (i > 0 ? '<button type="button" class="atras" id="atras">← Atrás</button>' : '') + '<button type="button" class="sig" id="sig"' + (hecho(p) ? '' : ' disabled') + '>' + (i === pasos.length - 1 ? 'Listo ✔' : 'Siguiente →') + '</button></div></section>';
+  $('app').innerHTML = h;
+  window.scrollTo(0, 0);
+}
+$('app').addEventListener('input', function (e) { var k = e.target.dataset && e.target.dataset.k; if (!k) return; R[k] = e.target.value; guardar(); $('sig').disabled = !hecho(pasos[i]); });
+$('app').addEventListener('click', function (e) {
+  var b = e.target.closest('button'); if (!b) return; var p = pasos[i];
+  if (b.id === 'atras') { i--; pintar(); return; }
+  if (b.id === 'sig') { if (!hecho(p)) return; if (i === pasos.length - 1) { terminar(); } else { i++; pintar(); } return; }
+  var v = b.dataset.v; if (v === undefined) return;
+  if (p.tipo === 'uno') { R[p.id] = v; guardar(); pintar(); if (i < pasos.length - 1) { setTimeout(function () { if (pasos[i] === p && hecho(p)) { i++; pintar(); } }, 220); } return; }
+  var a = R[p.id] || [];
+  if (v === '__ninguna') a = []; else { var k = a.indexOf(v); if (k >= 0) a.splice(k, 1); else a.push(v); }
+  R[p.id] = a; guardar(); pintar();
+});
+
+/* ═════ Resultado: de las respuestas a la configuración real de CarneAR ═════ */
+function configSugerida() {
+  var n = R.sucursales === '4+' ? 4 : parseInt(R.sucursales || '1', 10);
+  var ex = R.extras || [];
+  return {
+    modo: R.modo === 'avanzado' ? 'avanzado' : 'principiante',
+    limiteSucursales: n,
+    panelDueno: n > 1 || (R.telefonos && R.telefonos !== '1'),
+    features: {gastos: ex.indexOf('gastos') >= 0, proveedores: ex.indexOf('proveedores') >= 0}
+  };
+}
+function etiqueta(id, v) { var p = pasos.filter(function (x) { return x.id === id; })[0]; var o = p && p.op.filter(function (y) { return y.v === v; })[0]; return o ? o.l : v; }
+function lista(id) { var a = R[id] || []; return a.length ? a.map(function (v) { return etiqueta(id, v); }).join(', ') : 'ninguno'; }
+function resumenTexto() {
+  var c = configSugerida();
+  return ['*Alta CarneAR*', 'Negocio: ' + R.negocio, 'Contacto: ' + R.contacto + ' (' + R.whatsapp + ')', 'Locales: ' + etiqueta('sucursales', R.sucursales), 'Teléfonos del dueño: ' + etiqueta('telefonos', R.telefonos), 'Cobros: ' + lista('cobros'), 'Vende: ' + etiqueta('venta', R.venta), 'Arranque: ' + etiqueta('modo', R.modo), 'Extras: ' + lista('extras'), 'Balanza/lectora: ' + etiqueta('balanza', R.balanza), 'Llamada: ' + etiqueta('llamada', R.llamada) + ' · ' + etiqueta('forma', R.forma), 'Config sugerida: modo ' + c.modo + ', ' + c.limiteSucursales + ' local(es), panel dueño ' + (c.panelDueno ? 'sí' : 'no') + ', gastos ' + (c.features.gastos ? 'sí' : 'no') + ', proveedores ' + (c.features.proveedores ? 'sí' : 'no')].join('\n');
+}
+function payload() {
+  var c = configSugerida();
+  return {fecha: new Date().toISOString(), version: VERSION, negocio: R.negocio, contacto: R.contacto, whatsapp: R.whatsapp, sucursales: etiqueta('sucursales', R.sucursales), telefonos: etiqueta('telefonos', R.telefonos), cobros: lista('cobros'), venta: etiqueta('venta', R.venta), arranque: etiqueta('modo', R.modo), extras: lista('extras'), balanza: etiqueta('balanza', R.balanza), llamada: etiqueta('llamada', R.llamada), forma: etiqueta('forma', R.forma), cfg_modo: c.modo, cfg_limiteSucursales: c.limiteSucursales, cfg_panelDueno: c.panelDueno ? 'sí' : 'no', cfg_gastos: c.features.gastos ? 'sí' : 'no', cfg_proveedores: c.features.proveedores ? 'sí' : 'no', web: $('web').value};
+}
+function terminar() {
+  var enviado = false, p = payload();
+  $('prog').style.width = '100%';
+  function mostrar(ok) {
+    var wa = 'https://wa.me/' + CONFIG.WHATSAPP + '?text=' + encodeURIComponent(resumenTexto());
+    var h = '<section class="paso on listo"><div class="tilde">✅</div><h1>¡Listo, ' + esc(R.contacto) + '!</h1><p class="ayuda">' + (ok ? 'Recibimos tus respuestas. Ya sabemos cómo armarte el sistema.' : 'Tus respuestas están listas. Mandanos el resumen por WhatsApp para que no se pierda nada.') + '</p>';
+    h += '<div class="tarj"><b>Lo que sigue:</b><br>1. Completá la planilla con tus productos y precios (si no los tenés a mano, no pasa nada: arrancamos igual).<br>2. Te escribimos por WhatsApp para coordinar una llamada corta, ' + esc(etiqueta('llamada', R.llamada).toLowerCase()) + '.<br>3. En esa llamada hacemos tu <b>primera venta juntos</b>.</div>';
+    if (CONFIG.PLANILLA_URL) h += '<a class="btn p" href="' + esc(CONFIG.PLANILLA_URL) + '" target="_blank" rel="noopener">📄 Completar planilla de productos</a>';
+    else h += '<div class="tarj">📄 La planilla de productos te la mandamos por WhatsApp.</div>';
+    h += '<a class="btn v" href="' + esc(wa) + '" target="_blank" rel="noopener">💬 ' + (ok ? 'Avisarnos por WhatsApp' : 'Enviar resumen por WhatsApp') + '</a>';
+    h += '<button class="btn g" id="rehacer" type="button">Volver a empezar</button></section>';
+    $('app').innerHTML = h; window.scrollTo(0, 0);
+    $('rehacer').onclick = function () { R = {}; guardar(); i = 0; pintar(); };
+  }
+  if (!CONFIG.ENDPOINT) { mostrar(false); return; }
+  $('sig').disabled = true; $('err').textContent = 'Enviando…';
+  var ctl = new AbortController(), to = setTimeout(function () { ctl.abort(); }, 15000);
+  fetch(CONFIG.ENDPOINT, {method: 'POST', mode: 'no-cors', headers: {'Content-Type': 'text/plain;charset=utf-8'}, body: JSON.stringify(p), signal: ctl.signal})
+    .then(function () { clearTimeout(to); enviado = true; })
+    .catch(function () { clearTimeout(to); })
+    .then(function () { mostrar(enviado); });
+}
+window.__alta = {resp: function () { return R; }, config: configSugerida, payload: payload, resumen: resumenTexto, cfg: CONFIG};
+pintar();
+</script>
+</body>
+</html>
