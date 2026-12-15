@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <!--
   ════════════════════════════════════════════════════════════
-  CARNEAR — ASISTENTE DE ALTA (configuración inicial) — v1.2 (cuenta de RavenTechs)
+  CARNEAR — ASISTENTE DE ALTA (configuración inicial) — v1.3 (pregunta «Tu mail de Google»: ata cada alta a su cuenta para aplicarla desde el menú Mis clientes)
   Fecha de esta versión: 14/12/2026
   Página aparte y autónoma: NO usa Firebase ni toca los datos de ninguna cuenta de CarneAR.
   El cliente responde unas preguntas de opción múltiple; las respuestas viajan a una planilla de Google de RavenTechs
@@ -76,10 +76,10 @@ var CONFIG = {
   WHATSAPP: '5491136547592'  /* WhatsApp de RavenTechs, con 549 delante y sin espacios */
 };
 
-var VERSION = '1.2';
+var VERSION = '1.3';
 var pasos = [
   {id:'negocio', tipo:'texto', t:'¿Cómo se llama tu carnicería?', a:'Así va a aparecer arriba en tu sistema.', campos:[{k:'negocio',l:'Nombre del negocio',ph:'Ej.: Carnicería Don Pedro',req:true}]},
-  {id:'contacto', tipo:'texto', t:'¿Con quién hablamos?', a:'Para escribirte y coordinar la llamada corta.', campos:[{k:'contacto',l:'Tu nombre',ph:'Ej.: Pedro',req:true},{k:'whatsapp',l:'Tu WhatsApp (con código de área, sin 0 ni 15)',ph:'Ej.: 11 5555 1234',req:true,tel:true}]},
+  {id:'contacto', tipo:'texto', t:'¿Con quién hablamos?', a:'Para escribirte y coordinar la llamada corta.', campos:[{k:'contacto',l:'Tu nombre',ph:'Ej.: Pedro',req:true},{k:'whatsapp',l:'Tu WhatsApp (con código de área, sin 0 ni 15)',ph:'Ej.: 11 5555 1234',req:true,tel:true},{k:'email',l:'Tu mail de Google (el que vas a usar para entrar a la app)',ph:'Ej.: pedro@gmail.com',req:true,mail:true}]},
   {id:'sucursales', tipo:'uno', t:'¿Cuántos locales tenés?', a:'Si pensás abrir otro pronto, elegí la cantidad que vas a tener.', reco:'', op:[{v:'1',l:'1 local',ic:'🏪'},{v:'2',l:'2 locales',ic:'🏪🏪'},{v:'3',l:'3 locales',ic:'🏬'},{v:'4+',l:'4 o más',ic:'🏢'}]},
   {id:'telefonos', tipo:'uno', t:'¿En cuántos teléfonos querés ver cómo viene el negocio?', a:'Por ejemplo el tuyo y el de tu socio o tu familia.', op:[{v:'1',l:'Solo en el mío',ic:'📱'},{v:'2',l:'En 2 teléfonos',ic:'📱📱'},{v:'3+',l:'En 3 o más',ic:'👥'}]},
   {id:'cobros', tipo:'multi', t:'¿Cómo te pagan tus clientes?', a:'Tocá todas las que usás.', op:[{v:'efectivo',l:'Efectivo',ic:'💵'},{v:'debito',l:'Tarjeta de débito',ic:'💳'},{v:'credito',l:'Tarjeta de crédito',ic:'💳'},{v:'transferencia',l:'Transferencia',ic:'🏦'},{v:'qr',l:'QR / Mercado Pago',ic:'📲'}]},
@@ -96,7 +96,7 @@ function guardar() { try { localStorage.setItem('carnear_alta', JSON.stringify({
 function $(id) { return document.getElementById(id); }
 function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
 function hecho(p) {
-  if (p.tipo === 'texto') return p.campos.every(function (c) { return !c.req || (R[c.k] && String(R[c.k]).trim().length >= (c.tel ? 8 : 2)); });
+  if (p.tipo === 'texto') return p.campos.every(function (c) { return !c.req || (R[c.k] && String(R[c.k]).trim().length >= (c.tel ? 8 : 2) && (!c.mail || /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(String(R[c.k]).trim()))); });
   if (p.tipo === 'uno') return !!R[p.id];
   return (R[p.id] && R[p.id].length) || (p.ninguna && R[p.id] !== undefined) || false;
 }
@@ -106,7 +106,7 @@ function pintar() {
   h += '<section class="paso on"><h1>' + esc(p.t) + '</h1>' + (p.a ? '<p class="ayuda">' + esc(p.a) + '</p>' : '<div style="height:8px"></div>');
   if (p.reco) h += '<div class="reco">' + p.reco + '</div>';
   if (p.tipo === 'texto') {
-    p.campos.forEach(function (c) { h += '<div class="campo"><label for="c_' + c.k + '">' + esc(c.l) + '</label><input id="c_' + c.k + '" data-k="' + c.k + '" ' + (c.tel ? 'type="tel" inputmode="tel"' : 'type="text"') + ' placeholder="' + esc(c.ph) + '" value="' + esc(R[c.k] || '') + '" maxlength="80" autocomplete="off"></div>'; });
+    p.campos.forEach(function (c) { h += '<div class="campo"><label for="c_' + c.k + '">' + esc(c.l) + '</label><input id="c_' + c.k + '" data-k="' + c.k + '" ' + (c.tel ? 'type="tel" inputmode="tel"' : c.mail ? 'type="email" inputmode="email" autocapitalize="none"' : 'type="text"') + ' placeholder="' + esc(c.ph) + '" value="' + esc(R[c.k] || '') + '" maxlength="80" autocomplete="off"></div>'; });
   } else {
     h += '<div class="opc" id="opc">';
     p.op.forEach(function (o) {
@@ -147,11 +147,11 @@ function etiqueta(id, v) { var p = pasos.filter(function (x) { return x.id === i
 function lista(id) { var a = R[id] || []; return a.length ? a.map(function (v) { return etiqueta(id, v); }).join(', ') : 'ninguno'; }
 function resumenTexto() {
   var c = configSugerida();
-  return ['*Alta CarneAR*', 'Negocio: ' + R.negocio, 'Contacto: ' + R.contacto + ' (' + R.whatsapp + ')', 'Locales: ' + etiqueta('sucursales', R.sucursales), 'Teléfonos del dueño: ' + etiqueta('telefonos', R.telefonos), 'Cobros: ' + lista('cobros'), 'Vende: ' + etiqueta('venta', R.venta), 'Arranque: ' + etiqueta('modo', R.modo), 'Extras: ' + lista('extras'), 'Balanza/lectora: ' + etiqueta('balanza', R.balanza), 'Llamada: ' + etiqueta('llamada', R.llamada) + ' · ' + etiqueta('forma', R.forma), 'Config sugerida: modo ' + c.modo + ', ' + c.limiteSucursales + ' local(es), panel dueño ' + (c.panelDueno ? 'sí' : 'no') + ', gastos ' + (c.features.gastos ? 'sí' : 'no') + ', proveedores ' + (c.features.proveedores ? 'sí' : 'no')].join('\n');
+  return ['*Alta CarneAR*', 'Negocio: ' + R.negocio, 'Contacto: ' + R.contacto + ' (' + R.whatsapp + ')', 'Mail de Google: ' + R.email, 'Locales: ' + etiqueta('sucursales', R.sucursales), 'Teléfonos del dueño: ' + etiqueta('telefonos', R.telefonos), 'Cobros: ' + lista('cobros'), 'Vende: ' + etiqueta('venta', R.venta), 'Arranque: ' + etiqueta('modo', R.modo), 'Extras: ' + lista('extras'), 'Balanza/lectora: ' + etiqueta('balanza', R.balanza), 'Llamada: ' + etiqueta('llamada', R.llamada) + ' · ' + etiqueta('forma', R.forma), 'Config sugerida: modo ' + c.modo + ', ' + c.limiteSucursales + ' local(es), panel dueño ' + (c.panelDueno ? 'sí' : 'no') + ', gastos ' + (c.features.gastos ? 'sí' : 'no') + ', proveedores ' + (c.features.proveedores ? 'sí' : 'no')].join('\n');
 }
 function payload() {
   var c = configSugerida();
-  return {fecha: new Date().toISOString(), version: VERSION, negocio: R.negocio, contacto: R.contacto, whatsapp: R.whatsapp, sucursales: etiqueta('sucursales', R.sucursales), telefonos: etiqueta('telefonos', R.telefonos), cobros: lista('cobros'), venta: etiqueta('venta', R.venta), arranque: etiqueta('modo', R.modo), extras: lista('extras'), balanza: etiqueta('balanza', R.balanza), llamada: etiqueta('llamada', R.llamada), forma: etiqueta('forma', R.forma), cfg_modo: c.modo, cfg_limiteSucursales: c.limiteSucursales, cfg_panelDueno: c.panelDueno ? 'sí' : 'no', cfg_gastos: c.features.gastos ? 'sí' : 'no', cfg_proveedores: c.features.proveedores ? 'sí' : 'no', web: $('web').value};
+  return {fecha: new Date().toISOString(), version: VERSION, negocio: R.negocio, contacto: R.contacto, whatsapp: R.whatsapp, email: String(R.email || '').trim().toLowerCase(), sucursales: etiqueta('sucursales', R.sucursales), telefonos: etiqueta('telefonos', R.telefonos), cobros: lista('cobros'), venta: etiqueta('venta', R.venta), arranque: etiqueta('modo', R.modo), extras: lista('extras'), balanza: etiqueta('balanza', R.balanza), llamada: etiqueta('llamada', R.llamada), forma: etiqueta('forma', R.forma), cfg_modo: c.modo, cfg_limiteSucursales: c.limiteSucursales, cfg_panelDueno: c.panelDueno ? 'sí' : 'no', cfg_gastos: c.features.gastos ? 'sí' : 'no', cfg_proveedores: c.features.proveedores ? 'sí' : 'no', web: $('web').value};
 }
 function terminar() {
   var enviado = false, p = payload();
